@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlgoTrader Pro — F&O Options Trading</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- ─── Header ───────────────────────────────────────────────────── -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                    <rect width="32" height="32" rx="8" fill="url(#logoGrad)"/>
+                    <path d="M8 22L12 14L16 18L20 10L24 16" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <defs><linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+                </svg>
+                <h1>AlgoTrader <span class="accent">Pro</span></h1>
+            </div>
+            <span class="subtitle">F&O Options Scanner</span>
+        </div>
+        <div class="header-right">
+            <div class="mode-badge" id="tradingMode">
+                <span class="dot paper"></span>
+                PAPER MODE
+            </div>
+            <div class="connection-badge" id="connectionBadge">
+                <span class="dot disconnected"></span>
+                Disconnected
+            </div>
+            <button class="btn btn-connect" id="btnConnect" onclick="connectBroker()">Connect</button>
+        </div>
+    </header>
+
+    <!-- ─── Main Content ─────────────────────────────────────────────── -->
+    <main class="dashboard">
+        <!-- ─── Market Trend Panel ───────────────────────────────────── -->
+        <section class="card trend-card" id="trendCard">
+            <div class="card-header">
+                <h2>📊 Market Trend</h2>
+                <span class="badge neutral" id="trendBadge">WAITING</span>
+            </div>
+            <div class="card-body">
+                <div class="trend-indicator" id="trendIndicator">
+                    <div class="trend-arrow neutral" id="trendArrow">—</div>
+                    <div class="trend-label" id="trendLabel">Analyzing...</div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat">
+                        <span class="stat-label">NIFTY 50</span>
+                        <span class="stat-value" id="niftyClose">—</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">EMA 9</span>
+                        <span class="stat-value" id="emaShort">—</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">EMA 21</span>
+                        <span class="stat-value" id="emaLong">—</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">RSI (14)</span>
+                        <span class="stat-value" id="rsiValue">—</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Scan Controls ────────────────────────────────────────── -->
+        <section class="card controls-card">
+            <div class="card-header">
+                <h2>⚡ Scanner Controls</h2>
+                <span class="timestamp" id="lastScanTime">Last scan: Never</span>
+            </div>
+            <div class="card-body">
+                <button class="btn btn-scan" id="btnScan" onclick="runScan()">
+                    <span class="btn-icon">🔍</span>
+                    Run Scan
+                </button>
+                <div class="config-preview">
+                    <div class="config-item">
+                        <span>Max Positions</span>
+                        <span class="config-value" id="cfgMaxPos">—</span>
+                    </div>
+                    <div class="config-item">
+                        <span>Capital/Trade</span>
+                        <span class="config-value" id="cfgCapital">—</span>
+                    </div>
+                    <div class="config-item">
+                        <span>Active Trades</span>
+                        <span class="config-value" id="cfgActiveTrades">0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Bullish Stocks ───────────────────────────────────────── -->
+        <section class="card stocks-card bullish-card">
+            <div class="card-header">
+                <h2>🟢 Bullish Stocks</h2>
+                <span class="count-badge" id="bullishCount">0</span>
+            </div>
+            <div class="card-body">
+                <div class="stocks-table-wrapper">
+                    <table class="stocks-table" id="bullishTable">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>LTP</th>
+                                <th>RSI</th>
+                                <th>Change %</th>
+                                <th>Score</th>
+                                <th>Depth</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bullishBody">
+                            <tr class="empty-row"><td colspan="6">No stocks scanned yet</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Bearish Stocks ───────────────────────────────────────── -->
+        <section class="card stocks-card bearish-card">
+            <div class="card-header">
+                <h2>🔴 Bearish Stocks</h2>
+                <span class="count-badge" id="bearishCount">0</span>
+            </div>
+            <div class="card-body">
+                <div class="stocks-table-wrapper">
+                    <table class="stocks-table" id="bearishTable">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>LTP</th>
+                                <th>RSI</th>
+                                <th>Change %</th>
+                                <th>Score</th>
+                                <th>Depth</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bearishBody">
+                            <tr class="empty-row"><td colspan="6">No stocks scanned yet</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Selected Contracts ───────────────────────────────────── -->
+        <section class="card contracts-card full-width">
+            <div class="card-header">
+                <h2>📋 Selected Options Contracts</h2>
+            </div>
+            <div class="card-body">
+                <div class="stocks-table-wrapper">
+                    <table class="stocks-table" id="contractsTable">
+                        <thead>
+                            <tr>
+                                <th>Underlying</th>
+                                <th>Type</th>
+                                <th>Symbol</th>
+                                <th>Strike</th>
+                                <th>Expiry</th>
+                                <th>Premium</th>
+                                <th>Qty</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contractsBody">
+                            <tr class="empty-row"><td colspan="8">No contracts selected yet</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Activity Log ─────────────────────────────────────────── -->
+        <section class="card log-card full-width">
+            <div class="card-header">
+                <h2>📜 Activity Log</h2>
+                <button class="btn btn-small" onclick="refreshLogs()">Refresh</button>
+            </div>
+            <div class="card-body">
+                <div class="log-container" id="logContainer">
+                    <div class="log-entry info">
+                        <span class="log-time">—</span>
+                        <span class="log-msg">Waiting for first scan...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ─── Footer ───────────────────────────────────────────────────── -->
+    <footer class="footer">
+        <span>AlgoTrader Pro — F&O Options Trading Dashboard</span>
+        <span>Auto-refresh: <span id="refreshCountdown">30</span>s</span>
+    </footer>
+
+    <!-- ─── Loading Overlay ──────────────────────────────────────────── -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <p>Scanning markets...</p>
+    </div>
+
+    <script>
+        // ── State ──────────────────────────────────────────────────────────
+        let autoRefreshTimer = null;
+        let countdownValue = 30;
+
+        // ── API Calls ──────────────────────────────────────────────────────
+
+        async function connectBroker() {
+            const btn = document.getElementById('btnConnect');
+            btn.disabled = true;
+            btn.textContent = 'Connecting...';
+            try {
+                const res = await fetch('/api/connect', { method: 'POST' });
+                const data = await res.json();
+                updateConnectionStatus(data.status === 'connected');
+                btn.textContent = data.status === 'connected' ? 'Disconnect' : 'Connect';
+                btn.onclick = data.status === 'connected' ? disconnectBroker : connectBroker;
+            } catch (e) {
+                console.error('Connection error:', e);
+                btn.textContent = 'Connect';
+            }
+            btn.disabled = false;
+        }
+
+        async function disconnectBroker() {
+            const btn = document.getElementById('btnConnect');
+            try {
+                await fetch('/api/disconnect', { method: 'POST' });
+                updateConnectionStatus(false);
+                btn.textContent = 'Connect';
+                btn.onclick = connectBroker;
+            } catch (e) {
+                console.error('Disconnect error:', e);
+            }
+        }
+
+        async function runScan() {
+            const btn = document.getElementById('btnScan');
+            const overlay = document.getElementById('loadingOverlay');
+            btn.disabled = true;
+            overlay.classList.add('active');
+
+            try {
+                const res = await fetch('/api/scan');
+                const data = await res.json();
+                if (data.status === 'success') {
+                    updateDashboard(data.data);
+                } else {
+                    console.error('Scan error:', data.message);
+                }
+            } catch (e) {
+                console.error('Scan error:', e);
+            }
+
+            btn.disabled = false;
+            overlay.classList.remove('active');
+        }
+
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                updateStatusPanel(data);
+            } catch (e) {
+                console.error('Status fetch error:', e);
+            }
+        }
+
+        async function refreshLogs() {
+            try {
+                const res = await fetch('/api/logs');
+                const data = await res.json();
+                updateLogs(data.logs);
+            } catch (e) {
+                console.error('Log fetch error:', e);
+            }
+        }
+
+        // ── UI Updates ─────────────────────────────────────────────────────
+
+        function updateConnectionStatus(connected) {
+            const badge = document.getElementById('connectionBadge');
+            const dot = badge.querySelector('.dot');
+            if (connected) {
+                dot.className = 'dot connected';
+                badge.childNodes[1].textContent = ' Connected';
+            } else {
+                dot.className = 'dot disconnected';
+                badge.childNodes[1].textContent = ' Disconnected';
+            }
+        }
+
+        function updateStatusPanel(data) {
+            if (data.connected !== undefined) {
+                updateConnectionStatus(data.connected);
+            }
+            const btn = document.getElementById('btnConnect');
+            if (data.connected) {
+                btn.textContent = 'Disconnect';
+                btn.onclick = disconnectBroker;
+            }
+            if (data.live_trading) {
+                const mode = document.getElementById('tradingMode');
+                mode.innerHTML = '<span class="dot live"></span> LIVE MODE';
+                mode.classList.add('live-mode');
+            }
+            document.getElementById('cfgMaxPos').textContent = data.max_positions || '—';
+            document.getElementById('cfgCapital').textContent = data.capital_per_trade
+                ? '₹' + Number(data.capital_per_trade).toLocaleString()
+                : '—';
+            document.getElementById('cfgActiveTrades').textContent = data.active_trades || '0';
+
+            if (data.last_scan) {
+                const t = new Date(data.last_scan);
+                document.getElementById('lastScanTime').textContent =
+                    'Last scan: ' + t.toLocaleTimeString();
+            }
+
+            if (data.scan_results && data.scan_results.market_trend) {
+                updateDashboard(data.scan_results);
+            }
+        }
+
+        function updateDashboard(data) {
+            // Market Trend
+            if (data.market_trend) {
+                updateTrend(data.market_trend, data.market_analysis || {});
+            }
+
+            // Bullish stocks
+            const bull = data.depth_validated_bullish && data.depth_validated_bullish.length > 0
+                ? data.depth_validated_bullish
+                : (data.bullish_stocks || []);
+            updateStockTable('bullish', bull);
+
+            // Bearish stocks
+            const bear = data.depth_validated_bearish && data.depth_validated_bearish.length > 0
+                ? data.depth_validated_bearish
+                : (data.bearish_stocks || []);
+            updateStockTable('bearish', bear);
+
+            // Contracts
+            const calls = data.selected_calls || [];
+            const puts = data.selected_puts || [];
+            updateContracts([...calls, ...puts], data.orders || []);
+
+            // Timestamp
+            if (data.timestamp) {
+                const t = new Date(data.timestamp);
+                document.getElementById('lastScanTime').textContent =
+                    'Last scan: ' + t.toLocaleTimeString();
+            }
+
+            // Refresh logs
+            refreshLogs();
+        }
+
+        function updateTrend(trend, analysis) {
+            const badge = document.getElementById('trendBadge');
+            const arrow = document.getElementById('trendArrow');
+            const label = document.getElementById('trendLabel');
+            const card = document.getElementById('trendCard');
+
+            badge.textContent = trend;
+            badge.className = 'badge ' + trend.toLowerCase();
+
+            card.classList.remove('trend-bullish', 'trend-bearish', 'trend-neutral');
+
+            if (trend === 'BULLISH') {
+                arrow.textContent = '▲';
+                arrow.className = 'trend-arrow bullish';
+                label.textContent = 'Market is Bullish';
+                card.classList.add('trend-bullish');
+            } else if (trend === 'BEARISH') {
+                arrow.textContent = '▼';
+                arrow.className = 'trend-arrow bearish';
+                label.textContent = 'Market is Bearish';
+                card.classList.add('trend-bearish');
+            } else {
+                arrow.textContent = '—';
+                arrow.className = 'trend-arrow neutral';
+                label.textContent = 'Market is Neutral';
+                card.classList.add('trend-neutral');
+            }
+
+            document.getElementById('niftyClose').textContent = analysis.nifty_close || '—';
+            document.getElementById('emaShort').textContent = analysis.ema_short || '—';
+            document.getElementById('emaLong').textContent = analysis.ema_long || '—';
+
+            const rsiEl = document.getElementById('rsiValue');
+            rsiEl.textContent = analysis.rsi || '—';
+            if (analysis.rsi > 50) rsiEl.classList.add('bullish-text');
+            else if (analysis.rsi < 50) rsiEl.classList.add('bearish-text');
+        }
+
+        function updateStockTable(type, stocks) {
+            const tbody = document.getElementById(type + 'Body');
+            const countEl = document.getElementById(type + 'Count');
+            countEl.textContent = stocks.length;
+
+            if (stocks.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No stocks found</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = stocks.map(s => {
+                const depthStr = s.depth
+                    ? `B:${(s.depth.total_buy_qty/1000).toFixed(0)}K / S:${(s.depth.total_sell_qty/1000).toFixed(0)}K`
+                    : '—';
+                const changeClass = s.pct_change >= 0 ? 'bullish-text' : 'bearish-text';
+                return `<tr>
+                    <td class="symbol">${s.symbol}</td>
+                    <td>₹${s.close}</td>
+                    <td>${s.rsi}</td>
+                    <td class="${changeClass}">${s.pct_change > 0 ? '+' : ''}${s.pct_change}%</td>
+                    <td>${s.score}</td>
+                    <td class="depth-cell">${depthStr}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function updateContracts(contracts, orders) {
+            const tbody = document.getElementById('contractsBody');
+
+            if (contracts.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No contracts selected</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = contracts.map((c, i) => {
+                const order = orders[i];
+                const status = order && order.order_result
+                    ? (order.order_result.status ? '✅ Executed' : '❌ Failed')
+                    : '⏳ Pending';
+                const typeClass = c.option_type === 'CE' ? 'bullish-text' : 'bearish-text';
+                return `<tr>
+                    <td class="symbol">${c.underlying}</td>
+                    <td class="${typeClass}">${c.option_type === 'CE' ? '📈 CALL' : '📉 PUT'}</td>
+                    <td>${c.trading_symbol}</td>
+                    <td>₹${c.strike}</td>
+                    <td>${c.expiry}</td>
+                    <td>₹${c.premium || '—'}</td>
+                    <td>${c.quantity}</td>
+                    <td>${status}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function updateLogs(logs) {
+            const container = document.getElementById('logContainer');
+            if (!logs || logs.length === 0) return;
+
+            container.innerHTML = logs.slice().reverse().map(l => {
+                const t = new Date(l.timestamp);
+                const timeStr = t.toLocaleTimeString();
+                return `<div class="log-entry ${l.level}">
+                    <span class="log-time">${timeStr}</span>
+                    <span class="log-msg">${l.message}</span>
+                </div>`;
+            }).join('');
+        }
+
+        // ── Auto Refresh ───────────────────────────────────────────────────
+
+        function startAutoRefresh() {
+            countdownValue = 30;
+            autoRefreshTimer = setInterval(() => {
+                countdownValue--;
+                document.getElementById('refreshCountdown').textContent = countdownValue;
+                if (countdownValue <= 0) {
+                    countdownValue = 30;
+                    fetchStatus();
+                }
+            }, 1000);
+        }
+
+        // ── Init ───────────────────────────────────────────────────────────
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchStatus();
+            startAutoRefresh();
+        });
+    </script>
+</body>
+</html>
