@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+data.sqlite
+.env
+*.db
+node_modules/
+.DS_Store
