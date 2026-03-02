@@ -20,12 +20,9 @@ app.secret_key = os.environ.get('SECRET_KEY', 'data_collection_secret_session_ke
 # Configure Database — reads DATABASE_URL env var on Vercel, falls back to SQLite locally
 database_url = os.environ.get('DATABASE_URL')
 if database_url:
-    # Explicitly register the libsql dialect for Vercel serverless
-    if 'libsql' in database_url:
-        try:
-            import sqlalchemy_libsql  # noqa: F401 — registers sqlite+libsql:// dialect
-        except ImportError:
-            pass
+    # Render uses postgres:// but SQLAlchemy needs postgresql://
+    if database_url.startswith('postgres://'):
+        database_url = database_url.replace('postgres://', 'postgresql://', 1)
     app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 else:
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'data.sqlite')
