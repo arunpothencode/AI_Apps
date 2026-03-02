@@ -20,6 +20,12 @@ app.secret_key = os.environ.get('SECRET_KEY', 'data_collection_secret_session_ke
 # Configure Database — reads DATABASE_URL env var on Vercel, falls back to SQLite locally
 database_url = os.environ.get('DATABASE_URL')
 if database_url:
+    # Explicitly register the libsql dialect for Vercel serverless
+    if 'libsql' in database_url:
+        try:
+            import sqlalchemy_libsql  # noqa: F401 — registers sqlite+libsql:// dialect
+        except ImportError:
+            pass
     app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 else:
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'data.sqlite')
@@ -98,6 +104,20 @@ def login_required(f):
 # ============================================
 # WEB ROUTES (HTML)
 # ============================================
+
+@app.route('/health')
+def health():
+    """Health check and diagnostic endpoint"""
+    try:
+        db.session.execute(db.text('SELECT 1'))
+        db_status = 'connected'
+    except Exception as e:
+        db_status = f'error: {str(e)}'
+    return jsonify({
+        'status': 'ok',
+        'database': db_status,
+        'db_uri_scheme': app.config['SQLALCHEMY_DATABASE_URI'].split('://')[0] if app.config.get('SQLALCHEMY_DATABASE_URI') else 'none'
+    })
 
 @app.route('/')
 def index():
