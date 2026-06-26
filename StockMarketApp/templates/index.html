@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockVision — Dhan API</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet" />
+</head>
+<body>
+
+<!-- ─── Header ─────────────────────────────────────────────────────────── -->
+<nav class="navbar navbar-dark">
+  <div class="container-fluid px-4">
+    <span class="navbar-brand fw-bold fs-5">
+      <i class="fa-solid fa-chart-candlestick me-2 text-accent"></i>
+      StockVision <span class="text-muted fw-normal fs-6">powered by Dhan API</span>
+    </span>
+    <div class="d-flex align-items-center gap-3">
+      <span id="clock" class="text-muted small"></span>
+      <span id="alertBadge" class="alert-badge d-none">0</span>
+
+      <!-- Disconnected state -->
+      <button id="btnConnect" class="btn btn-sm btn-accent"
+              data-bs-toggle="modal" data-bs-target="#credModal">
+        <i class="fa-solid fa-plug me-1"></i> Connect
+      </button>
+
+      <!-- Connected state -->
+      <div id="connNavConnected" class="d-none d-flex align-items-center gap-2">
+        <span class="conn-dot conn-ok"></span>
+        <span class="text-muted small">Connected</span>
+        <button class="btn btn-xs btn-outline-secondary"
+                data-bs-toggle="modal" data-bs-target="#credModal"
+                title="Update access token">
+          <i class="fa-solid fa-key"></i>
+        </button>
+        <button class="btn btn-xs btn-outline-secondary text-danger"
+                onclick="disconnectDhan()" title="Disconnect">
+          <i class="fa-solid fa-plug-circle-xmark"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ─── Credentials Modal ─────────────────────────────────────────────── -->
+<div class="modal fade" id="credModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content cred-modal">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="fa-solid fa-plug me-2 text-accent"></i> Dhan Account
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" id="credModalClose"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Client ID -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">
+            Client ID
+            <span class="text-muted fw-normal ms-1">(saved permanently)</span>
+          </label>
+          <input id="credClientId" type="text" class="form-control"
+                 placeholder="e.g. 1208340034737021" autocomplete="off" />
+        </div>
+
+        <!-- Access Token -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">
+            Access Token
+            <span class="text-warning fw-normal ms-1">(update daily — expires at midnight)</span>
+          </label>
+          <div class="input-group">
+            <input id="credToken" type="password" class="form-control"
+                   placeholder="Paste today's access token from Dhan" autocomplete="off" />
+            <button class="btn btn-outline-secondary" type="button"
+                    onclick="toggleTokenVisibility()" id="tokenToggle" title="Show / Hide">
+              <i class="fa-solid fa-eye" id="tokenEyeIcon"></i>
+            </button>
+          </div>
+          <div class="form-text text-muted mt-1">
+            Get from <strong>Dhan</strong> → My Profile → API Access → Generate Token
+          </div>
+        </div>
+
+        <!-- Status message -->
+        <div id="credStatus" class="d-none rounded p-2 small mt-2"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-accent" onclick="saveCredentials()" id="credSaveBtn">
+          <i class="fa-solid fa-plug me-1"></i> Test &amp; Connect
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Connection / Fund Banner ──────────────────────────────────────── -->
+<div class="container-fluid px-4 mt-3">
+  <div id="fundBanner" class="fund-banner">
+    <div class="d-flex align-items-center gap-2">
+      <span id="connDot" class="conn-dot conn-checking"></span>
+      <span id="connLabel" class="small text-muted">Checking connection…</span>
+    </div>
+    <div id="fundDetails" class="fund-details d-none">
+      <div class="fund-item"><span class="fund-label">Available Balance</span><span class="fund-value" id="fAvailable">—</span></div>
+      <div class="fund-item"><span class="fund-label">Used Margin</span><span class="fund-value" id="fUsed">—</span></div>
+      <div class="fund-item"><span class="fund-label">Opening Balance</span><span class="fund-value" id="fOpening">—</span></div>
+      <div class="fund-item"><span class="fund-label">Collateral</span><span class="fund-value" id="fCollateral">—</span></div>
+      <div class="fund-item"><span class="fund-label">Payin Amount</span><span class="fund-value" id="fPayin">—</span></div>
+      <div class="fund-item"><span class="fund-label">Withdrawable</span><span class="fund-value" id="fWithdraw">—</span></div>
+    </div>
+    <button class="btn btn-sm btn-outline-secondary ms-auto" onclick="loadFunds()" title="Refresh">
+      <i class="fa-solid fa-rotate-right" id="refreshIcon"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ─── Tab Navigation ────────────────────────────────────────────────── -->
+<div class="container-fluid px-4 mt-3">
+  <ul class="nav nav-tabs app-tabs" id="mainTabs">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabChart">
+        <i class="fa-solid fa-chart-candlestick me-1"></i> Chart
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabScanner">
+        <i class="fa-solid fa-radar me-1"></i> F&O Scanner
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMonitor">
+        <i class="fa-solid fa-bell me-1"></i> EMA Monitor
+      </button>
+    </li>
+  </ul>
+</div>
+
+<!-- ─── Tab Contents ──────────────────────────────────────────────────── -->
+<div class="tab-content" id="mainTabContent">
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- TAB 1: CHART                                                       -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <div class="tab-pane fade show active" id="tabChart">
+
+    <!-- Control Panel -->
+    <div class="container-fluid px-4 mt-3">
+      <div class="card control-card">
+        <div class="card-body py-3">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4 col-lg-3">
+              <label class="form-label small text-muted mb-1">Stock / Index</label>
+              <div class="input-group">
+                <span class="input-group-text bg-dark border-secondary">
+                  <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                </span>
+                <input id="stockSearch" type="text" class="form-control" placeholder="Search symbol or name…" autocomplete="off" />
+              </div>
+              <div id="stockDropdown" class="stock-dropdown d-none"></div>
+              <input type="hidden" id="securityId" />
+              <input type="hidden" id="exchangeSeg" value="NSE_EQ" />
+              <input type="hidden" id="instrumentType" value="EQUITY" />
+            </div>
+            <div class="col-6 col-md-2 col-lg-2">
+              <label class="form-label small text-muted mb-1">From</label>
+              <input id="fromDate" type="date" class="form-control" />
+            </div>
+            <div class="col-6 col-md-2 col-lg-2">
+              <label class="form-label small text-muted mb-1">To</label>
+              <input id="toDate" type="date" class="form-control" />
+            </div>
+            <div class="col-6 col-md-2 col-lg-2">
+              <label class="form-label small text-muted mb-1">Timeframe</label>
+              <select id="dataType" class="form-select">
+                <option value="daily">Daily</option>
+                <option value="intraday">Intraday</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2 col-lg-1" id="intervalGroup">
+              <label class="form-label small text-muted mb-1">Interval</label>
+              <select id="interval" class="form-select">
+                <option value="1">1 min</option>
+                <option value="5">5 min</option>
+                <option value="15">15 min</option>
+                <option value="25">25 min</option>
+                <option value="60">60 min</option>
+              </select>
+            </div>
+            <div class="col-12 col-lg-2">
+              <button id="fetchBtn" class="btn btn-accent w-100" onclick="fetchData()">
+                <i class="fa-solid fa-bolt me-1"></i> Fetch Data
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="container-fluid px-4 mt-3" id="statsRow" style="display:none;">
+      <div class="row g-3">
+        <div class="col-6 col-sm-3"><div class="stat-card"><div class="stat-label">Last Close</div><div class="stat-value" id="statClose">—</div></div></div>
+        <div class="col-6 col-sm-3"><div class="stat-card"><div class="stat-label">Change</div><div class="stat-value" id="statChange">—</div></div></div>
+        <div class="col-6 col-sm-3"><div class="stat-card"><div class="stat-label">Period High</div><div class="stat-value" id="statHigh">—</div></div></div>
+        <div class="col-6 col-sm-3"><div class="stat-card"><div class="stat-label">Period Low</div><div class="stat-value" id="statLow">—</div></div></div>
+      </div>
+    </div>
+
+    <!-- Candle Chart -->
+    <div class="container-fluid px-4 mt-3">
+      <div class="card chart-card">
+        <div class="card-body p-2">
+          <div id="emptyState" class="empty-state">
+            <i class="fa-solid fa-chart-line fa-3x text-muted mb-3"></i>
+            <p class="text-muted">Search for a stock and click <strong>Fetch Data</strong> to view the chart.</p>
+          </div>
+          <div id="loadingState" class="empty-state d-none">
+            <div class="spinner-border text-accent" role="status"></div>
+            <p class="text-muted mt-3">Fetching data from Dhan API…</p>
+          </div>
+          <div id="errorState" class="empty-state d-none">
+            <i class="fa-solid fa-triangle-exclamation fa-3x text-warning mb-3"></i>
+            <p id="errorMsg" class="text-warning"></p>
+          </div>
+          <div id="candleChart" style="height:420px; display:none;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Volume -->
+    <div class="container-fluid px-4 mt-2" id="volumeSection" style="display:none;">
+      <div class="card chart-card">
+        <div class="card-header-custom"><i class="fa-solid fa-chart-bar me-1 text-accent"></i> Volume</div>
+        <div class="card-body p-2"><div id="volumeChart" style="height:150px;"></div></div>
+      </div>
+    </div>
+
+    <!-- OHLCV Table -->
+    <div class="container-fluid px-4 mt-2 mb-5" id="tableSection" style="display:none;">
+      <div class="card chart-card">
+        <div class="card-header-custom d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-table me-1 text-accent"></i> OHLCV Data</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="downloadCSV()">
+            <i class="fa-solid fa-download me-1"></i> CSV
+          </button>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
+            <table class="table table-dark table-sm table-hover mb-0">
+              <thead class="sticky-top">
+                <tr><th>Date / Time</th><th class="text-end">Open</th><th class="text-end">High</th><th class="text-end">Low</th><th class="text-end">Close</th><th class="text-end">Volume</th></tr>
+              </thead>
+              <tbody id="dataTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /tabChart -->
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- TAB 2: F&O SCANNER                                                 -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <div class="tab-pane fade" id="tabScanner">
+    <div class="container-fluid px-4 mt-3 mb-5">
+
+      <!-- Controls -->
+      <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+        <button id="scanBtn" class="btn btn-accent" onclick="runScan()">
+          <i class="fa-solid fa-radar me-1"></i> Scan F&O Stocks
+        </button>
+        <span id="scanStatus" class="text-muted small"></span>
+        <span class="text-muted small ms-auto">Top 5 gainers = Bullish watchlist · Top 5 losers = Bearish watchlist</span>
+      </div>
+
+      <!-- Bullish Table -->
+      <div class="card chart-card mb-3">
+        <div class="card-header-custom d-flex align-items-center gap-2">
+          <span class="conn-dot conn-ok" style="flex-shrink:0;"></span>
+          <strong class="text-success">BULLISH — Top Gainers</strong>
+          <span class="text-muted small ms-2">(BUY CALL when price touches 20 EMA)</span>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-dark table-sm table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th class="text-end">LTP</th>
+                <th class="text-end">% Change</th>
+                <th class="text-end">Prev Close</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="bullishTable">
+              <tr><td colspan="5" class="text-center text-muted py-3">Click "Scan F&O Stocks" to load data</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bearish Table -->
+      <div class="card chart-card">
+        <div class="card-header-custom d-flex align-items-center gap-2">
+          <span class="conn-dot conn-error" style="flex-shrink:0;"></span>
+          <strong class="text-danger">BEARISH — Top Losers</strong>
+          <span class="text-muted small ms-2">(BUY PUT when price touches 20 EMA)</span>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-dark table-sm table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th class="text-end">LTP</th>
+                <th class="text-end">% Change</th>
+                <th class="text-end">Prev Close</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="bearishTable">
+              <tr><td colspan="5" class="text-center text-muted py-3">Click "Scan F&O Stocks" to load data</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /tabScanner -->
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- TAB 3: EMA MONITOR                                                 -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <div class="tab-pane fade" id="tabMonitor">
+    <div class="container-fluid px-4 mt-3 mb-5">
+
+      <!-- Watchlist bar -->
+      <div class="card chart-card mb-3">
+        <div class="card-header-custom d-flex align-items-center gap-3 flex-wrap">
+          <span class="fw-semibold">Watchlist</span>
+          <button id="startMonBtn" class="btn btn-accent btn-sm" onclick="startMonitor()">
+            <i class="fa-solid fa-play me-1"></i> Start Monitor
+          </button>
+          <button id="stopMonBtn" class="btn btn-sm btn-danger d-none" onclick="stopMonitor()">
+            <i class="fa-solid fa-stop me-1"></i> Stop
+          </button>
+          <span id="monitorStatus" class="text-muted small"></span>
+          <button class="btn btn-sm btn-outline-secondary ms-auto" onclick="clearWatchlist()">Clear All</button>
+        </div>
+        <div class="card-body py-2 px-3">
+          <div id="watchlistChips" class="d-flex flex-wrap gap-2">
+            <span class="text-muted small">No stocks added yet. Go to Scanner and click "+ Watch".</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMA Status Table -->
+      <div class="card chart-card mb-3">
+        <div class="card-header-custom">
+          <i class="fa-solid fa-wave-square me-1 text-accent"></i>
+          Live 20 EMA Status <span class="text-muted small">(5-min candles · refreshes every 5 min)</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-dark table-sm table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Bias</th>
+                  <th class="text-end">Last Close</th>
+                  <th class="text-end">20 EMA</th>
+                  <th class="text-end">Low / High</th>
+                  <th class="text-center">Signal</th>
+                </tr>
+              </thead>
+              <tbody id="emaStatusTable">
+                <tr><td colspan="6" class="text-center text-muted py-3">Start monitor to see EMA status</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert Log -->
+      <div class="card chart-card">
+        <div class="card-header-custom d-flex align-items-center gap-2">
+          <i class="fa-solid fa-bell me-1 text-accent"></i>
+          <span>Alert Log</span>
+          <span class="text-muted small ms-1">(most recent first)</span>
+          <button class="btn btn-sm btn-outline-secondary ms-auto"
+                  onclick="document.getElementById('alertLog').innerHTML='';
+                           document.getElementById('alertBadge').textContent='0';
+                           document.getElementById('alertBadge').classList.add('d-none');">
+            Clear Log
+          </button>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:320px; overflow-y:auto;">
+            <table class="table table-dark table-sm table-hover mb-0">
+              <thead class="sticky-top">
+                <tr>
+                  <th>Time</th>
+                  <th>Symbol</th>
+                  <th>Signal</th>
+                  <th class="text-end">LTP</th>
+                  <th class="text-end">20 EMA</th>
+                </tr>
+              </thead>
+              <tbody id="alertLog">
+                <tr><td colspan="5" class="text-center text-muted py-3">No alerts yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /tabMonitor -->
+
+</div><!-- /tab-content -->
+
+<!-- ─── Scripts ───────────────────────────────────────────────────────── -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script>
+  const STOCKS = {{ stocks | tojson }};
+</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='monitor.js') }}"></script>
+
+</body>
+</html>
